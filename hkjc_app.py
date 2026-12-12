@@ -78,11 +78,15 @@ if st.button("Start Tracking & Plot", type="primary"):
             final_odds = {horse: values[-1] for horse, values in history.items() if values}
             sorted_horses = sorted(final_odds.keys(), key=lambda h: final_odds[h], reverse=True)
             
-            for horse in sorted_horses:
+            # 固定顏色
+            colors = plt.cm.tab20.colors
+            
+            for i, horse in enumerate(sorted_horses):
                 if horse in df.columns:
+                    color = colors[i % len(colors)]
                     ax.plot(range(len(df)), df[horse], 
                             label=f"Horse {horse} ({final_odds[horse]:.1f})", 
-                            marker="o", markersize=3)
+                            marker="o", markersize=3, color=color)
             
             ax.set_title(f"{race_date} {venue} Race {race_no} — WIN Odds Movement", fontsize=14, fontweight="bold")
             ax.set_xlabel("Measurement Number (each point = one poll)", fontsize=12)
