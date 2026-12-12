@@ -5,6 +5,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 from datetime import datetime
 from collections import defaultdict
+import math
 
 ENDPOINT = "https://info.cld.hkjc.com/graphql/base/"
 HEADERS = {
@@ -91,17 +92,39 @@ if st.button("Start Tracking & Plot", type="primary"):
             time.sleep(interval)
     
     if history and len(timestamps) > 1:
-        avg_drop = {}
+        scores = {}
         for horse, values in history.items():
-            if len(values) > 1:
-                changes = [(values[j] - values[j-1]) / values[j-1] * 100 for j in range(1, len(values))]
-                avg_drop[horse] = sum(changes) / len(changes)
+            if len(values) < 2:
+                continue
+            probs = [1.0 / v for v in values]
+            changes = [probs[j] - probs[j-1] for j in range(1, len(probs))]
+            
+            start_odds = values[0]
+            n = len(changes)
+            weighted_sum = 0.0
+            weight_total = 0.0
+            
+            for idx, c in enumerate(changes):
+                # 時間衰減：越近的變化權重越高
+                recency = math.exp((idx - (n - 1)) * 0.3)
+                
+                if c > 0:  # 落飛（機率上升）
+                    base_weight = 1.5 + min(start_odds / 10, 3.0)
+                else:      # 回飛（機率下降）
+                    base_weight = 3.0
+                
+                w = base_weight * recency
+                weighted_sum += c * w
+                weight_total += w
+            
+            scores[horse] = weighted_sum / weight_total if weight_total > 0 else 0
         
-        ranked = sorted(avg_drop.items(), key=lambda x: x[1])[:5]
+        ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:5]
+        
         with summary_placeholder.container():
-            st.subheader("Top 5 Horses by Average Odds Drop")
-            for rank, (horse, avg) in enumerate(ranked, 1):
-                st.write(f"**{rank}. Horse {horse}** — Average change **{avg:+.2f}%**")
+            st.subheader("Top 5 by Time-Weighted Probability Score")
+            for rank, (horse, score) in enumerate(ranked, 1):
+                st.write(f"**{rank}. Horse {horse}** — Score **{score:+.4f}**")
             
             if len(ranked) >= 2:
                 st.success(f"Quinella Pick 1: {ranked[0][0]}-{ranked[1][0]}")
