@@ -73,13 +73,21 @@ if st.button("Start Tracking & Plot", type="primary"):
         if history:
             df = pd.DataFrame(history)
             fig, ax = plt.subplots(figsize=(12, 6))
-            for horse in sorted(df.columns):
-                ax.plot(range(len(df)), df[horse], label=f"Horse {horse}", marker="o", markersize=3)
+            
+            # 根據最後一次賠率從高到低排序（長馬在前）
+            final_odds = {horse: values[-1] for horse, values in history.items() if values}
+            sorted_horses = sorted(final_odds.keys(), key=lambda h: final_odds[h], reverse=True)
+            
+            for horse in sorted_horses:
+                if horse in df.columns:
+                    ax.plot(range(len(df)), df[horse], 
+                            label=f"Horse {horse} ({final_odds[horse]:.1f})", 
+                            marker="o", markersize=3)
             
             ax.set_title(f"{race_date} {venue} Race {race_no} — WIN Odds Movement", fontsize=14, fontweight="bold")
             ax.set_xlabel("Measurement Number (each point = one poll)", fontsize=12)
             ax.set_ylabel("Win Odds", fontsize=12)
-            ax.legend(bbox_to_anchor=(1.05, 1), loc="upper left", title="Horses")
+            ax.legend(bbox_to_anchor=(1.05, 1), loc="upper left", title="Horses (final odds)")
             ax.grid(True, alpha=0.3)
             plt.tight_layout()
             chart_placeholder.pyplot(fig)
@@ -105,12 +113,11 @@ if st.button("Start Tracking & Plot", type="primary"):
             weight_total = 0.0
             
             for idx, c in enumerate(changes):
-                # 時間衰減：越近的變化權重越高
                 recency = math.exp((idx - (n - 1)) * 0.3)
                 
-                if c > 0:  # 落飛（機率上升）
+                if c > 0:  # 落飛
                     base_weight = 1.5 + min(start_odds / 10, 3.0)
-                else:      # 回飛（機率下降）
+                else:      # 回飛
                     base_weight = 3.0
                 
                 w = base_weight * recency
