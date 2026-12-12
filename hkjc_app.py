@@ -98,7 +98,7 @@ if st.button("Start Tracking & Plot", type="primary"):
             plt.close()
         
         status.text(f"Round {i+1}/{rounds} — {now}")
-        progress.progress((i+1)/rounds)
+        progress.progress(min(1.0, (i + 1) / rounds))
         
         if i < rounds - 1:
             time.sleep(interval)
